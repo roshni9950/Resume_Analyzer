@@ -1,5 +1,3 @@
-import { NavLink } from "react-router-dom";
-
 import AppRouter from "./app/AppRouter";
 
 
@@ -11,23 +9,12 @@ export default function App() {
 
       <header className="topbar">
         <div>
-          <p className="topbar__eyebrow">Feature-Based Vite + React</p>
-          <h1 className="topbar__title">Resume Analyzer Frontend</h1>
+          <p className="topbar__eyebrow">Recruiter Workflow POC</p>
+          <h1 className="topbar__title">Resume Analyzer</h1>
         </div>
-        <nav className="topbar__nav" aria-label="Primary">
-          <NavLink
-            className={({ isActive }) => `nav-link${isActive ? " nav-link--active" : ""}`}
-            to="/"
-          >
-            Home
-          </NavLink>
-          <NavLink
-            className={({ isActive }) => `nav-link${isActive ? " nav-link--active" : ""}`}
-            to="/login"
-          >
-            Login
-          </NavLink>
-        </nav>
+        <div className="topbar__nav" aria-label="POC context">
+          <span className="mini-badge">Demo flow: resume analysis only</span>
+        </div>
       </header>
 
       <div className="route-shell">

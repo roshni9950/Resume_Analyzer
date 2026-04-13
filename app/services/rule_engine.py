@@ -2,6 +2,20 @@
 
 from datetime import date
 
+from app.domain.entities import Finding, StructuredResumeData
+
+
+class RuleBasedFindingsEvaluator:
+    """Rule-engine adapter that returns typed findings."""
+
+    def evaluate(self, data: StructuredResumeData) -> list[Finding]:
+        """Inspect extracted data and return typed findings."""
+
+        return [
+            Finding.from_dict(item)
+            for item in run_checks(data.to_internal_dict())
+        ]
+
 
 def run_checks(data: dict):
     """Inspect extracted resume data and return a list of findings."""
@@ -74,7 +88,9 @@ def run_checks(data: dict):
         })
 
     # Rule 8: Work history should be present for most experienced candidates.
-    if not data.get("work_history"):
+    work_history = data.get("work_history") or []
+    work_entries = data.get("work_experience_entries") or []
+    if not work_history and not work_entries:
         findings.append({
             "issue": "Work history not clearly detected",
             "severity": "HIGH",
@@ -82,19 +98,32 @@ def run_checks(data: dict):
         })
 
     # Rule 9+: Run chronology checks against structured work entries.
-    findings.extend(_run_timeline_checks(data.get("work_experience_entries", [])))
+    findings.extend(_run_timeline_checks(work_entries, work_history))
+    findings.extend(_run_project_checks(
+        data.get("project_entries") or [],
+        data.get("projects") or [],
+    ))
 
     # Return every rule violation so downstream services can score and display them.
     return findings
 
 
-def _run_timeline_checks(entries: list[dict]):
+def _run_timeline_checks(entries: list[dict], work_history: list[str] | None = None):
     """Inspect dated work entries for chronology issues."""
 
     findings = []
+    work_history = work_history or []
 
     # Without structured dated entries, chronology cannot be verified.
     if not entries:
+        if work_history:
+            findings.append({
+                "issue": "Work experience was detected, but timeline dates could not be structured clearly",
+                "severity": "LOW",
+                "category": "timeline",
+            })
+            return findings
+
         findings.append({
             "issue": "Work timeline could not be verified from the extracted experience section",
             "severity": "MEDIUM",
@@ -138,7 +167,7 @@ def _run_timeline_checks(entries: list[dict]):
         older_end = older_entry["sort_end"]
 
         # If the older role ends after the newer role begins, the dates overlap.
-        if older_end >= newer_start:
+        if older_end > newer_start:
             findings.append({
                 "issue": f"Possible overlapping employment dates between '{newer_entry['title']}' and '{older_entry['title']}'",
                 "severity": "MEDIUM",
@@ -164,3 +193,20 @@ def _month_difference(start_value, end_value):
     start_year, start_month = start_value
     end_year, end_month = end_value
     return (end_year - start_year) * 12 + (end_month - start_month)
+
+
+def _run_project_checks(entries: list[dict], projects: list[str] | None = None):
+    """Inspect structured project data for clarity gaps."""
+
+    findings = []
+
+    for entry in entries:
+        title = entry.get("title") or "Unnamed project"
+        if entry.get("raw_date_range") and not entry.get("sort_start"):
+            findings.append({
+                "issue": f"Project dates are not clearly structured for '{title}'",
+                "severity": "LOW",
+                "category": "projects",
+            })
+
+    return findings

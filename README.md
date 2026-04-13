@@ -1,6 +1,3 @@
-<<<<<<< HEAD
-# Resume_Analyzer
-=======
 # Resume Analyzer
 
 Resume Analyzer is a proof-of-concept application for first-pass resume review.
@@ -69,6 +66,8 @@ Detailed architecture documentation is available in [docs/resume-analyzer-hld.md
 resume-analyzer/
   app/
     api/
+    application/
+    domain/
     models/
     services/
     utils/
@@ -108,6 +107,7 @@ frontend/src/
       services/
     products/
       components/
+      hooks/
       pages/
       services/
   shared/
@@ -129,9 +129,15 @@ Sample scaffolded files:
 ## Backend Flow
 
 The main backend entrypoint is [app/main.py](app/main.py).
-The request pipeline is orchestrated in [app/api/routes.py](app/api/routes.py).
+The FastAPI route in [app/api/routes.py](app/api/routes.py) is now thin and delegates the workflow to [app/application/resume_analysis_service.py](app/application/resume_analysis_service.py).
 
 Key backend modules:
+- [app/domain/contracts.py](app/domain/contracts.py)
+  Defines the interfaces the application layer depends on
+- [app/domain/entities.py](app/domain/entities.py)
+  Defines the typed resume-analysis models shared across the pipeline
+- [app/application/resume_analysis_service.py](app/application/resume_analysis_service.py)
+  Orchestrates the use case through injected dependencies
 - [app/utils/file_handler.py](app/utils/file_handler.py)
   Validates file types, saves uploads, and handles storage permission errors
 - [app/services/parser_service.py](app/services/parser_service.py)
@@ -270,6 +276,11 @@ Notes:
 3. Wait for the analysis to finish
 4. Review the summary, findings, confidence, and interview questions
 
+Synthetic demo resumes are included in `docs/sample-resumes/`:
+- `strong-backend-engineer.txt`
+- `timeline-risk-analyst.txt`
+- `minimal-support-profile.txt`
+
 ### 5. Development proxy behavior
 
 During development, the Vite frontend proxies `/analyze` requests to the FastAPI backend.
@@ -334,6 +345,7 @@ Implemented:
 - local free LLM summary/questions
 - React frontend with feature-based structure
 - HLD documentation
+- synthetic demo resumes for POC walkthroughs
 
 Not implemented yet:
 - OCR for scanned resumes
@@ -371,5 +383,3 @@ For demo conversations, this is the shortest accurate description of the project
 - The API orchestrates a sequential resume-analysis pipeline.
 - The AI layer uses the free local Hugging Face model `HuggingFaceTB/SmolLM2-135M-Instruct`.
 - The deployable units are the React frontend and the FastAPI backend.
-
->>>>>>> c54e791 (Initial commit)

@@ -3,6 +3,7 @@
 import errno
 import os
 import uuid
+from typing import Any
 
 
 # Keep uploads inside the local storage folder used by the project.
@@ -18,6 +19,15 @@ class UnsupportedFileTypeError(ValueError):
 
 class StoragePermissionError(PermissionError):
     """Raised when the application cannot create or write inside the storage folder."""
+
+
+class LocalFileStorage:
+    """Filesystem-backed upload storage implementation."""
+
+    def save(self, file: Any) -> str:
+        """Persist the uploaded file using the legacy file handler."""
+
+        return save_file(file)
 
 
 def save_file(file):

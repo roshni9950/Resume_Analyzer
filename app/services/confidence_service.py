@@ -1,5 +1,16 @@
 """Convert rule-engine findings into a simple confidence label."""
 
+from app.domain.entities import ConfidenceLevel, Finding
+
+
+class WeightedConfidenceScorer:
+    """Default confidence scorer based on finding severity weights."""
+
+    def calculate(self, findings: list[Finding]) -> ConfidenceLevel:
+        """Convert typed findings into a final confidence label."""
+
+        return calculate_confidence([finding.to_dict() for finding in findings])
+
 
 def calculate_confidence(findings: list):
     """Score the resume findings and convert the score into HIGH/MEDIUM/LOW."""

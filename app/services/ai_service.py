@@ -14,22 +14,13 @@ import os
 import re
 from pathlib import Path
 
-
-# These are the section titles we expect to see inside resume text.
-# When we detect one of these headings, we start storing lines under that section.
-SECTION_HEADINGS = {
-    "OBJECTIVE",
-    "SUMMARY",
-    "PROFESSIONAL SUMMARY",
-    "PROFILE",
-    "SKILLS",
-    "EXPERIENCE",
-    "WORK EXPERIENCE",
-    "EDUCATION",
-    "PROJECTS",
-    "CERTIFICATIONS",
-    "ACHIEVEMENTS",
-}
+from app.domain.entities import AiInsights, StructuredResumeData
+from app.services.resume_text_service import (
+    BULLET_PREFIX_PATTERN,
+    clean_content_line,
+    normalize_resume_text,
+    split_resume_sections,
+)
 
 # These words help us detect a role/title line such as
 # "Software Engineer" or "Full Stack Developer".
@@ -56,9 +47,6 @@ CONTACT_PATTERNS = (
     r"(\+?\d[\d\-\s]{7,}\d)",
 )
 
-# This pattern removes common bullet characters from the start of a line.
-BULLET_PREFIX_PATTERN = r"^(?:[-*\u2022\u25AA\u25CF\u25A0\u25C6\u25BA]+)\s*"
-
 # Allow the active free model to be configured through environment variables.
 # If nothing is set, use a very small local instruct model from Hugging Face.
 DEFAULT_FREE_MODEL = os.getenv("RESUME_AI_MODEL", "HuggingFaceTB/SmolLM2-135M-Instruct")
@@ -80,6 +68,17 @@ _llm_load_error = None
 
 # Track which model name was actually loaded.
 _llm_loaded_model_name = None
+
+
+class HybridAiInsightGenerator:
+    """AI adapter that keeps the existing LLM-plus-fallback behavior."""
+
+    def generate(self, text: str, structured_data: StructuredResumeData) -> AiInsights:
+        """Return typed AI insights for the current resume."""
+
+        return AiInsights.from_dict(
+            generate_ai_insights(text, structured_data.to_internal_dict())
+        )
 
 
 def generate_ai_insights(text: str, structured_data: dict | None = None):
@@ -498,64 +497,13 @@ def _merge_questions(primary_questions: list[str], fallback_questions: list[str]
 def _normalize_text(text: str):
     """Normalize raw parsed resume text before section extraction."""
 
-    # Standardize line endings.
-    text = text.replace("\r", "\n")
-
-    # Turn heading lines like "OBJECTIVE------" into clean heading lines.
-    text = re.sub(r"([A-Za-z][A-Za-z &/]{2,})(?:-){4,}", r"\n\1\n", text)
-
-    # Collapse repeated spaces/tabs.
-    text = re.sub(r"[ \t]+", " ", text)
-
-    # Collapse repeated blank lines.
-    text = re.sub(r"\n{2,}", "\n", text)
-
-    return text.strip()
+    return normalize_resume_text(text)
 
 
 def _split_sections(text: str):
     """Split normalized resume text into logical sections."""
 
-    # Start with a HEADER bucket for lines before any explicit section heading.
-    sections = {"HEADER": []}
-
-    # Track which section new lines should be appended to.
-    current_section = "HEADER"
-
-    # Process the text line by line.
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-
-        # Remove trailing colons or dashes so headings match more easily.
-        normalized_line = re.sub(r"[:\-]+$", "", line).strip()
-        heading = normalized_line.upper()
-
-        # If this line is a known section heading, switch context.
-        if heading in SECTION_HEADINGS:
-            current_section = heading
-            sections.setdefault(current_section, [])
-            continue
-
-        # Remove bullet noise from content lines.
-        cleaned_line = _clean_content_line(normalized_line)
-        if not cleaned_line:
-            continue
-
-        # Get the list for the active section.
-        section_lines = sections.setdefault(current_section, [])
-
-        # If the current line looks like a continuation of the previous line,
-        # merge it into the previous entry instead of starting a new one.
-        if section_lines and current_section != "HEADER" and not _is_new_entry(current_section, normalized_line):
-            section_lines[-1] = f"{section_lines[-1]} {cleaned_line}".strip()
-            continue
-
-        # Otherwise store it as a fresh line inside the section.
-        section_lines.append(cleaned_line)
-
-    return sections
+    return split_resume_sections(text, _is_new_entry)
 
 
 def _build_summary(sections: dict, structured_data: dict):
@@ -916,13 +864,7 @@ def _sanitize_line(line: str):
 def _clean_content_line(line: str):
     """Remove bullet markers and normalize whitespace for a content line."""
 
-    # Strip bullets such as "-", "*", or Unicode bullet symbols.
-    cleaned = re.sub(BULLET_PREFIX_PATTERN, "", line).strip()
-
-    # Collapse repeated spaces into a single space.
-    cleaned = re.sub(r"\s+", " ", cleaned)
-
-    return cleaned
+    return clean_content_line(line)
 
 
 def _is_new_entry(section: str, line: str):

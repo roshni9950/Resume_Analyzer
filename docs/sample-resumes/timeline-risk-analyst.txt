@@ -1,0 +1,28 @@
+Arjun Mehta
+Operations Analyst
+arjun.mehta@example.com
++91 9988776655
+https://www.linkedin.com/in/arjun-mehta
+
+SUMMARY
+Operations analyst with 4 years of experience in reporting, process audits, and recruiter coordination.
+
+SKILLS
+Excel, SQL, Power BI, Stakeholder Communication
+
+EXPERIENCE
+Operations Analyst | BrightSource | Jun 2023 - Present
+Owned weekly review dashboards and candidate onboarding reports.
+
+Analyst | NovaWorks | Jan 2022 - Dec 2023
+Prepared audit summaries and handled process documentation for HR operations.
+
+Coordinator | PeopleGrid | Jan 2020 - May 2020
+Supported interview scheduling and candidate follow-up communication.
+
+EDUCATION
+MBA in Operations, Symbiosis Institute of Management Studies
+
+PROJECTS
+Recruitment Metrics Dashboard
+Built a reporting dashboard for source effectiveness and recruiter turnaround time.

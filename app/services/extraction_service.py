@@ -4,24 +4,13 @@ import calendar
 import re
 from datetime import date
 
-
-# Recognize the main resume headings so we can group lines into useful sections.
-SECTION_HEADINGS = {
-    "OBJECTIVE",
-    "SUMMARY",
-    "PROFESSIONAL SUMMARY",
-    "PROFILE",
-    "SKILLS",
-    "EXPERIENCE",
-    "WORK EXPERIENCE",
-    "EDUCATION",
-    "PROJECTS",
-    "CERTIFICATIONS",
-    "ACHIEVEMENTS",
-}
-
-# Remove common bullet characters when we normalize section lines.
-BULLET_PREFIX_PATTERN = r"^(?:[-*\u2022\u25AA\u25CF\u25A0\u25C6\u25BA]+)\s*"
+from app.domain.entities import StructuredResumeData
+from app.services.resume_text_service import (
+    BULLET_PREFIX_PATTERN,
+    clean_content_line,
+    normalize_resume_text,
+    split_resume_sections,
+)
 
 # Match date ranges such as "10/2022 - Present" or "Jan 2022 - Jun 2023".
 DATE_RANGE_PATTERN = re.compile(
@@ -50,19 +39,30 @@ MONTH_NAME_MAP.update({
     for index, month in enumerate(calendar.month_abbr)
     if month
 })
+MONTH_NAME_MAP["sept"] = 9
+
+
+class RegexResumeExtractor:
+    """Regex- and heuristic-based extractor implementation."""
+
+    def extract(self, text: str) -> StructuredResumeData:
+        """Extract structured candidate data from raw resume text."""
+
+        return StructuredResumeData.from_dict(extract_info(text))
 
 
 def extract_info(text: str):
     """Extract the core structured fields used by the resume analyzer."""
 
     # Normalize the raw parser output once so every extractor works on cleaner text.
-    normalized_text = _normalize_text(text)
+    normalized_text = normalize_resume_text(text)
 
     # Split the cleaned text into sections such as SKILLS, EXPERIENCE, and EDUCATION.
-    sections = _split_sections(normalized_text)
+    sections = split_resume_sections(normalized_text, _is_new_entry)
 
     # Convert the experience section into structured entries with parsed dates.
     work_experience_entries = extract_work_experience_entries(sections)
+    project_entries = extract_project_entries(sections)
 
     # Return a single structured object so downstream services do not need to re-parse text.
     return {
@@ -75,8 +75,8 @@ def extract_info(text: str):
         "education": extract_education(sections),
         "work_history": extract_work_history(sections),
         "work_experience_entries": work_experience_entries,
-        "projects": extract_projects(sections),
-        "project_entries": extract_project_entries(sections),
+        "projects": extract_projects(sections, project_entries),
+        "project_entries": project_entries,
     }
 
 
@@ -128,8 +128,12 @@ def extract_linkedin(text: str):
 def extract_experience(text: str):
     """Extract a simple 'N years' total experience value."""
 
-    match = re.search(r"(\d+)\+?\s+years?", text.lower())
-    return int(match.group(1)) if match else None
+    match = re.search(r"(\d+(?:\.\d+)?)\+?\s+years?", text.lower())
+    if not match:
+        return None
+
+    # Keep the API payload integer-based but handle inputs like "3.5+ years" correctly.
+    return int(float(match.group(1)))
 
 
 def extract_skills(sections: dict):
@@ -146,13 +150,7 @@ def extract_skills(sections: dict):
             skill_lines.append(line)
 
     for line in skill_lines:
-        if ":" in line:
-            # Lines like "Languages: Python, SQL" keep only the values after the colon.
-            _, value = line.split(":", 1)
-        else:
-            value = line
-
-        skill_items.extend(_split_list_items(value))
+        skill_items.extend(_extract_skill_values(line))
 
     return _unique_items(skill_items, limit=20)
 
@@ -180,8 +178,16 @@ def extract_work_experience_entries(sections: dict):
     return _extract_structured_entries(lines, entry_type="work")
 
 
-def extract_projects(sections: dict):
+def extract_projects(sections: dict, project_entries: list[dict] | None = None):
     """Return the most visible project lines from the PROJECTS section."""
+
+    project_entries = project_entries or []
+    if project_entries:
+        return [
+            entry.get("title") or entry.get("raw_header")
+            for entry in project_entries
+            if entry.get("title") or entry.get("raw_header")
+        ][:10]
 
     return sections.get("PROJECTS", [])[:10]
 
@@ -206,7 +212,7 @@ def _extract_structured_entries(lines: list[str], entry_type: str):
         date_details = _extract_date_details(line)
 
         # A line with a date range is treated as the start of a new entry.
-        if date_details["raw_date_range"]:
+        if date_details["raw_date_range"] and _looks_like_entry_heading(line, date_details):
             if current_entry:
                 entries.append(current_entry)
 
@@ -224,6 +230,39 @@ def _extract_structured_entries(lines: list[str], entry_type: str):
         entries.append(current_entry)
 
     return entries
+
+
+def _looks_like_entry_heading(line: str, date_details: dict):
+    """Return True when a dated line looks like an actual work/project heading."""
+
+    if DATE_RANGE_PATTERN.search(line):
+        return True
+
+    lowered = line.strip().lower()
+    action_prefixes = (
+        "promoted ",
+        "led ",
+        "designed ",
+        "owned ",
+        "developed ",
+        "implemented ",
+        "built ",
+        "supported ",
+        "gained ",
+        "dedicated ",
+        "improved ",
+        "optimized ",
+    )
+    if lowered.startswith(action_prefixes):
+        return False
+
+    if ";" in line or line.endswith("."):
+        return False
+
+    if "|" in line or "/" in line:
+        return True
+
+    return len(line.split()) <= 8
 
 
 def _build_entry(line: str, date_details: dict, entry_type: str):
@@ -354,63 +393,19 @@ def _is_present_token(value: str | None):
 def _normalize_text(text: str):
     """Normalize parser output before section detection and extraction."""
 
-    # Standardize line endings and remove any UTF-8 BOM from the file start.
-    text = text.replace("\ufeff", "").replace("\r", "\n")
-
-    # Convert heading lines like "SKILLS--------" into clean heading lines.
-    text = re.sub(r"([A-Za-z][A-Za-z &/]{2,})(?:-){4,}", r"\n\1\n", text)
-
-    # Collapse repeated spaces and tabs.
-    text = re.sub(r"[ \t]+", " ", text)
-
-    # Collapse repeated blank lines.
-    text = re.sub(r"\n{2,}", "\n", text)
-
-    return text.strip()
+    return normalize_resume_text(text)
 
 
 def _split_sections(text: str):
     """Group normalized resume lines under logical section headings."""
 
-    sections = {"HEADER": []}
-    current_section = "HEADER"
-
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-
-        # Remove trailing punctuation so section headings match more easily.
-        normalized_line = re.sub(r"[:\-]+$", "", line).strip()
-        heading = normalized_line.upper()
-
-        if heading in SECTION_HEADINGS:
-            current_section = heading
-            sections.setdefault(current_section, [])
-            continue
-
-        cleaned_line = _clean_content_line(normalized_line)
-        if not cleaned_line:
-            continue
-
-        section_lines = sections.setdefault(current_section, [])
-
-        # Merge wrapped PDF lines into the previous entry when it looks like a continuation.
-        if section_lines and current_section != "HEADER" and not _is_new_entry(current_section, normalized_line):
-            section_lines[-1] = f"{section_lines[-1]} {cleaned_line}".strip()
-            continue
-
-        section_lines.append(cleaned_line)
-
-    return sections
+    return split_resume_sections(text, _is_new_entry)
 
 
 def _clean_content_line(line: str):
     """Remove bullet symbols and normalize whitespace for one line."""
 
-    cleaned = re.sub(BULLET_PREFIX_PATTERN, "", line).strip()
-    cleaned = re.sub(r"\s+", " ", cleaned)
-    return cleaned
+    return clean_content_line(line)
 
 
 def _is_new_entry(section: str, line: str):
@@ -440,6 +435,25 @@ def _split_list_items(value: str):
     normalized_value = value.replace(" and ", ", ")
     items = [item.strip(" .") for item in normalized_value.split(",")]
     return [item for item in items if len(item) > 1]
+
+
+def _extract_skill_values(line: str):
+    """Expand one skills line into normalized individual skills."""
+
+    items = []
+    for segment in line.split("|"):
+        normalized_segment = segment.strip()
+        if not normalized_segment:
+            continue
+
+        if ":" in normalized_segment:
+            _, value = normalized_segment.split(":", 1)
+        else:
+            value = normalized_segment
+
+        items.extend(_split_list_items(value))
+
+    return items
 
 
 def _unique_items(items: list[str], limit: int):

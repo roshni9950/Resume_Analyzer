@@ -10,6 +10,15 @@ class ResumeParseError(ValueError):
     """Raised when a supported file cannot be converted into usable text."""
 
 
+class DefaultResumeParser:
+    """Default parser implementation that delegates by file extension."""
+
+    def parse(self, file_path: str) -> str:
+        """Read a stored resume file and return normalized raw text."""
+
+        return parse_resume(file_path)
+
+
 def parse_resume(file_path: str):
     """Read a resume file and return normalized raw text."""
 

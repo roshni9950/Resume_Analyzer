@@ -1,0 +1,32 @@
+Riya Sharma
+Senior Backend Engineer
+riya.sharma@example.com
++91 9876543210
+https://www.linkedin.com/in/riya-sharma
+
+SUMMARY
+Backend engineer with 6 years of experience building recruiter-facing and internal workflow platforms.
+Skilled in designing APIs, improving latency, and shipping measurable platform improvements using Python, FastAPI, PostgreSQL, and AWS.
+
+SKILLS
+Languages: Python, SQL, JavaScript
+Frameworks: FastAPI, Django, React
+Cloud: AWS, Docker, GitHub Actions
+Data: PostgreSQL, Redis
+
+EXPERIENCE
+Senior Backend Engineer | TalentBridge | Jan 2022 - Present
+Led resume ingestion and screening workflows for internal recruiting operations.
+Improved API response times by 35% through query optimization and response caching.
+Built background processing jobs for document parsing and candidate status updates.
+
+Software Engineer | HireStack | Jun 2019 - Dec 2021
+Developed recruiter dashboards and reporting APIs for candidate review workflows.
+Designed integrations for email notifications and bulk candidate imports.
+
+EDUCATION
+B.Tech in Computer Science, Delhi Technological University
+
+PROJECTS
+Resume Insights Platform
+Built a structured extraction service for resumes with rule-based risk checks and recruiter summaries.

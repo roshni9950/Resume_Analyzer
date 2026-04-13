@@ -1,5 +1,7 @@
-﻿export default function DetailsPanel({ report }) {
+export default function DetailsPanel({ report }) {
   const details = report.structured_details;
+  const projectEntries = details.project_entries || [];
+  const rawProjects = details.projects || [];
 
   // Render the extracted contact details, skills, timeline, education, and projects.
   return (
@@ -62,11 +64,23 @@
 
       <div className="detail-card project-card">
         <h3>Projects</h3>
-        <div className={`stack-list ${details.projects.length ? "" : "empty-state"}`}>
-          {details.projects.length
-            ? details.projects.map((item, index) => (
-              <article key={`${item}-${index}`} className="stack-item">{item}</article>
+        <div className={`${projectEntries.length ? "timeline" : rawProjects.length ? "stack-list" : "empty-state"}`}>
+          {projectEntries.length
+            ? projectEntries.map((entry, index) => (
+              <article key={`${entry.title}-${index}`} className="timeline-item">
+                <h4>{entry.title || "Project not detected"}{entry.organization ? `, ${entry.organization}` : ""}</h4>
+                <p className="timeline-meta">{entry.raw_date_range || "Date not detected"}</p>
+                <p className="timeline-copy">
+                  {entry.highlights?.length
+                    ? entry.highlights.slice(0, 2).join(" ")
+                    : "No detailed highlights extracted for this project."}
+                </p>
+              </article>
             ))
+            : rawProjects.length
+              ? rawProjects.map((item, index) => (
+                <article key={`${item}-${index}`} className="stack-item">{item}</article>
+              ))
             : "No project details extracted yet."}
         </div>
       </div>

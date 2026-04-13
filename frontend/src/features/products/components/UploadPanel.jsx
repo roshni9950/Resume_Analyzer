@@ -36,6 +36,7 @@
         </div>
       </form>
 
+      <p className="file-name">Demo files are available in <code>docs/sample-resumes/</code>.</p>
       {error ? <div className="banner error">{error}</div> : null}
     </section>
   );

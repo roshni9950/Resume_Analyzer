@@ -417,11 +417,23 @@ button:disabled {
 
 .timeline-copy {
     margin: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 .empty-state {
     display: block;
     color: var(--ink-muted);
+}
+
+.stack-item,
+.summary-text,
+.detail-list dd,
+.question-list li,
+.chip-list,
+.snapshot-value {
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 @media (max-width: 980px) {
